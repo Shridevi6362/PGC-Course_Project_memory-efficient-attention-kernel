@@ -58,21 +58,35 @@ In this work, we designed, implemented, and evaluated a fused, IO-aware causal f
 
 Experimental evaluation on an NVIDIA RTX 4500 Ada Generation (24 GB) GPU confirmed exact FP16 numerical equivalence against the standard PyTorch baseline (maximum absolute error of `0.001953`). Across scaling benchmarks from $1,024$ to $65,536$ tokens, the custom Triton kernel achieved a **99.0% reduction in peak VRAM** (`336.12 MB` vs. `33,360.12 MB`) and a **204.6x latency speedup** (`13.574 ms` vs. `2,777.755 ms`) at $16,384$ tokens—completely avoiding the system RAM spill that degrades standard PyTorch performance—and scaled smoothly to $65,536$ tokens (`1,296.12 MB`, `217.831 ms`) where standard PyTorch encountered Out-of-Memory (`OOM`) failures. Furthermore, integrating native Grouped-Query Attention (GQA) pointer mapping enabled seamless drop-in execution inside `Qwen/Qwen2.5-1.5B-Instruct`, achieving 100% Needle-in-a-Haystack retrieval (`TITAN-4500-ADA`) across `12,048` tokens in `1.98 seconds` using only `4,052.38 MB` peak VRAM.
 
-### Key Takeaways & Future Work
 
-- **Eliminated the $O(N^2)$ Memory Bottleneck:** Fused $64 \times 64$ SRAM tiling and single-pass online softmax reduced auxiliary attention memory from quadratic $O(N^2)$ to linear $O(N)$ with exact FP16 accuracy (`0.001953` max error).
-- **Breakthrough GPU Efficiency (RTX 4500 Ada):** Delivered **99.0% VRAM savings** and **204.6x faster execution** at 16k tokens, while scaling cleanly to **65,536 tokens** (`1.30 GB` VRAM) where PyTorch crashes (`OOM`).
-- **Production LLM Readiness:** Validated live inside **`Qwen/Qwen2.5-1.5B-Instruct` (GQA)** across **12,048 tokens**, retrieving `TITAN-4500-ADA` with 100% accuracy in **1.98s** using **4.05 GB** total VRAM.
-- **Future Directions:** Extend the kernel to support fused backward-pass recomputation with log-sum-exp ($L_i$) checkpointing for long-context fine-tuning, paged KV-caching for multi-request decoding, and FP8 Tensor Core specialization.
+## Execution Screenshots
 
+### 1. Kernel Verification & Scaling Benchmark (`run_experiment.py`)
+![Kernel Benchmark Execution](../screenshot/Screenshot%202026-12-13%20060942.png)
+
+### 2. Live GPU VRAM Monitoring (`nvidia-smi`)
+![Live GPU Telemetry](../screenshot/Screenshot%202026-12-13%20061049.png)
+
+### 3. Live `Qwen/Qwen2.5-1.5B-Instruct` 12k-Token Inference (`demo_llm.py`)
+![Live LLM Needle-in-a-Haystack Demo](../screenshot/Screenshot%202026-12-13%20061123.png)
+
+### 4. End-to-End Execution & System Utilization Summary
+![Execution Summary](../screenshot/Screenshot%202026-12-13%20061529.png)
 
 ## Repository Structure
 
 ```text
 PGC-Course_Project_memory-efficient-attention-kernel/
-├── attention_kernel.py      # Core fused Triton tiled causal attention kernel (_fwd_kernel)
-├── run_experiment.py        # Numerical accuracy check & scaling benchmark (1k to 65k tokens)
-├── demo_llm.py              # Live Qwen2.5-1.5B-Instruct GQA integration & Needle-in-a-Haystack demo
-├── benchmark_results.csv    # Raw VRAM (MB) and latency (ms) benchmark telemetry
-├── benchmark_results.png    # Side-by-side VRAM & latency comparison chart
-└── README.md                # Project documentation and reproduction guide
+├── Memory-Efficient Attention Kernel/
+│   ├── attention_kernel.py          # Core fused Triton tiled causal attention kernel (_fwd_kernel)
+│   ├── run_experiment.py            # Numerical accuracy check & scaling benchmark (1k to 65k tokens)
+│   ├── demo_llm.py                  # Live Qwen2.5-1.5B-Instruct GQA integration & Needle-in-a-Haystack demo
+│   ├── benchmark_results.csv        # Raw VRAM (MB) and latency (ms) benchmark telemetry
+│   ├── benchmark_results.png        # Side-by-side VRAM & latency comparison chart
+│   └── README.md                    # Project documentation and experimental results
+├── screenshot/
+│   ├── Screenshot 2026-12-13 060942.png   # Kernel numerical verification & scaling benchmark execution
+│   ├── Screenshot 2026-12-13 061049.png   # Live nvidia-smi & GPU VRAM telemetry during execution
+│   ├── Screenshot 2026-12-13 061123.png   # Qwen2.5-1.5B-Instruct 12k-token Needle-in-a-Haystack output
+│   └── Screenshot 2026-12-13 061529.png   # Hardware utilization & final benchmark summary
+└── README.md                        # Root repository overview
